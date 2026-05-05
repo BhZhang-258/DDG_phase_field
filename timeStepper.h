@@ -19,6 +19,8 @@
 #include <Eigen/Sparse>
 #include <GL/glut.h>
 
+#include "LBFGS.h"
+
 // Define the format to printf MKL_INT values
 #if !defined(MKL_ILP64)
 #define IFORMAT "%i"
@@ -58,6 +60,12 @@ public:
     void integrator();
 
     void first_time_PARDISO_setup();
+
+    // --- L-BFGS quasi-Newton interface ---
+    void setupLBFGS(int memory = 6);
+    bool computeLBFGSDirection();
+    bool updateLBFGS(const VectorXd& s_full, const VectorXd& y_full);
+    LBFGS lbfgs;
 
 private:
     SolverConfig config;

@@ -133,19 +133,20 @@ void world::setPlateStepper()
 	
 	plate->updateTimeStep();
 
-	// set up first jacobian
+	// set up first jacobian (still needed for pattern initialization)
 	m_inertialForce->setFirstJacobian(*stepper_e);
 	m_elasticForce->setFirstJacobian(*stepper_e);
 	m_dampingForce->setFirstJacobian(*stepper_e);
 	stepper_e->finalizePattern();
-	// set up pardiso
-	stepper_e->first_time_PARDISO_setup();
+
+	// L-BFGS replaces PARDISO for direction computation
+	stepper_e->setupLBFGS(6);
 
 	if (plate->uncons_phi > 0)
 	{
 		m_elasticForce->setFirstJacobian_phi(*stepper_phi);
 		stepper_phi->finalizePattern();
-		stepper_phi->first_time_PARDISO_setup();
+		stepper_phi->setupLBFGS(6);
 	}
 
 	// a trial solution for our solution x
@@ -247,9 +248,6 @@ void world::updateTimeStep()
 
 	// Start with a trial solution for our solution x
 	plate->updateGuess(); // x = x0 + u * dt
-
-	const double armijo_c = 1e-4;
-	const int    max_ls   = 8;
 		
 	while (solved == false)
 	{
@@ -279,41 +277,36 @@ void world::updateTimeStep()
 
 		if (solved == false)
 		{
-			double R0 = normf;  // residual before step
+			// Save current unconstrained state and force for L-BFGS update
+			VectorXd F_old = stepper_e->GlobalForceVec;
+			VectorXd x_old(plate->uncons_u);
+			for (int c = 0; c < plate->uncons_u; c++)
+				x_old(c) = plate->x[plate->unconstrainedMap_u[c]];
 
-			m_inertialForce->computeJi(*stepper_e);
-			//m_gravityForce->computeJg();
-			m_elasticForce->computeJe(*stepper_e);
-			m_dampingForce->computeJd(*stepper_e);
+			// L-BFGS direction: d = -H_k * F_k
+			stepper_e->computeLBFGSDirection();
 
-			stepper_e->integrator(); // Solve equations of motion
-			VectorXd direction = stepper_e->GlobalMotionVec;
+			// Full step: x_new = x_old + d
+			plate->updateNewtonMethod(stepper_e->GlobalMotionVec);
 
-			// --- Backtracking line search ---
-			plate->backupState_u();
-			double alpha = 1.0;
-			bool ls_ok = false;
-			for (int ls = 0; ls < max_ls; ls++)
+			// Compute forces at new state
+			stepper_e->setZero();
+			m_inertialForce->computeFi(*stepper_e);
+			m_elasticForce->computeFe(*stepper_e);
+			m_dampingForce->computeFd(*stepper_e);
+
+			// L-BFGS update with (s, y) in unconstrained subspace
 			{
-				plate->restoreState_u();
-				plate->updateNewtonMethod(direction, alpha);
-
-				stepper_e->setZero();
-				m_inertialForce->computeFi(*stepper_e);
-				m_elasticForce->computeFe(*stepper_e);
-				m_dampingForce->computeFd(*stepper_e);
-				double Rnew = stepper_e->GlobalForceVec.norm();
-
-				if (Rnew <= (1.0 - armijo_c * alpha) * R0)
+				VectorXd s(plate->uncons_u), y(plate->uncons_u);
+				for (int c = 0; c < plate->uncons_u; c++)
 				{
-					ls_ok = true;
-					break;
+					int gid = plate->unconstrainedMap_u[c];
+					s(c) = plate->x[gid] - x_old(c);
+					y(c) = stepper_e->GlobalForceVec(c) - F_old(c);
 				}
-				alpha *= 0.5;
+				stepper_e->lbfgs.update(s, y);
 			}
-			// If no sufficient decrease, still keep last trial (best effort)
-			// State is at the accepted α (or last trial)
-			
+
 			iter++;
 		}
 
@@ -358,33 +351,37 @@ void world::updateTimeStep()
 
 			if (solved_phi == false)
 			{
-				double R0_phi = normphi;
+				// Save current unconstrained state and force
+				VectorXd F_old_phi = stepper_phi->GlobalForceVec;
+				VectorXd phi_old_uncons(plate->uncons_phi);
+				for (int c = 0; c < plate->uncons_phi; c++)
+					phi_old_uncons(c) = plate->phi[plate->unconstrainedMap_phi[c]];
 
-				stepper_phi->integrator();
-				VectorXd direction_phi = stepper_phi->GlobalMotionVec;
+				// L-BFGS direction
+				stepper_phi->computeLBFGSDirection();
 
-				// --- Backtracking line search for phase-field ---
-				plate->backupState_phi();
-				double alpha_phi = 1.0;
-				for (int ls = 0; ls < max_ls; ls++)
+				// Full step
+				plate->updateNewtonMethod_phi(stepper_phi->GlobalMotionVec);
+
+				// Compute forces at new state
+				stepper_phi->setZero();
+				m_elasticForce->computeFphi(*stepper_phi);
+
+				// L-BFGS update
 				{
-					plate->restoreState_phi();
-					plate->updateNewtonMethod_phi(direction_phi, alpha_phi);
-
-					stepper_phi->setZero();
-					m_elasticForce->computeFphi(*stepper_phi);
-					double Rnew_phi = stepper_phi->GlobalForceVec.norm();
-
-					if (Rnew_phi <= (1.0 - armijo_c * alpha_phi) * R0_phi)
+					VectorXd s(plate->uncons_phi), y(plate->uncons_phi);
+					for (int c = 0; c < plate->uncons_phi; c++)
 					{
-						break;
+						int gid = plate->unconstrainedMap_phi[c];
+						s(c) = plate->phi[gid] - phi_old_uncons(c);
+						y(c) = stepper_phi->GlobalForceVec(c) - F_old_phi(c);
 					}
-					alpha_phi *= 0.5;
+					stepper_phi->lbfgs.update(s, y);
 				}
 
 				iter_phi++;
 			}
-			maxVal = plate->phi.maxCoeff();
+
 			if (iter_phi > maxIter)
 			{
 				cout << "Error. Phase-field could not converge. Exiting.\n";

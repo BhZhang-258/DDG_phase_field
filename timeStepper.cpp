@@ -382,3 +382,27 @@ void timeStepper::pardisoSolver()
     	GlobalMotionVec(i) = x[i];
     }
 }
+
+void timeStepper::setupLBFGS(int memory)
+{
+    lbfgs.setup(uncon_dof, memory);
+}
+
+bool timeStepper::computeLBFGSDirection()
+{
+    return lbfgs.computeDirection(GlobalForceVec, GlobalMotionVec);
+}
+
+bool timeStepper::updateLBFGS(const VectorXd& s_full, const VectorXd& y_full)
+{
+    // Map full DOF vectors to unconstrained subspace
+    VectorXd s(uncon_dof), y(uncon_dof);
+    for (int i = 0; i < total_dof; ++i) {
+        if (config.isConstrained[i] == 0) {
+            int u = config.fullToUncons[i];
+            s(u) = s_full(i);
+            y(u) = y_full(i);
+        }
+    }
+    return lbfgs.update(s, y);
+}
