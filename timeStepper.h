@@ -44,6 +44,7 @@ public:
     ~timeStepper();
 
     VectorXd GlobalForceVec;
+    VectorXd GlobalFullForceVec;   // forces for ALL DOFs (incl. constrained)
     MatrixXd GlobalJacobianMax;
     VectorXd GlobalMotionVec;
     VectorXd ReForceVec;

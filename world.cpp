@@ -216,7 +216,13 @@ void world::updateTimeStep()
 	}
 	else
 	{
-		stretchingDistance += 0.5e-2 * deltaTime;
+		stretchingDistance += 0;
+	}
+	// double phiDiffNorm = plate->u_phi.norm() / plate->phi.norm();
+	if (plate->dp < 1e-4)
+	{
+		stretchingDistance += 1e-2 * deltaTime;
+		cerr<< "restart stretching\n";
 	}
 	
 	for (int i = 0; i < loadid.size(); i++)
@@ -313,6 +319,33 @@ void world::updateTimeStep()
 			cout << "Error. Could not converge. Exiting.\n";
 			break;
 		}
+	}
+
+	// --- Output force-displacement at load points ---
+	{
+		// Compute total y-reaction force at top edge (load points)
+		double totalFy = 0.0;
+		for (int i = 0; i < (int)loadid.size(); i++)
+		{
+			int nid = loadid[i];
+			totalFy += stepper_e->GlobalFullForceVec(2 * nid + 1);
+		}
+
+		static bool fdisp_init = false;
+		ofstream fdisp;
+		if (!fdisp_init)
+		{
+			fdisp.open("datafiles/F_disp.txt");
+			fdisp.precision(10);
+			fdisp << "# stretchingDistance totalYForce" << endl;
+			fdisp_init = true;
+		}
+		else
+		{
+			fdisp.open("datafiles/F_disp.txt", ios::app);
+		}
+		fdisp << stretchingDistance << " " << totalFy << endl;
+		fdisp.close();
 	}
 
 	if (plate->uncons_phi > 0)

@@ -244,7 +244,9 @@ void elasticPlate::updateTimeStep()
 		if (phi[gid] < 0.0) phi[gid] = 0.0;
 	}
 
-	phi_prev = phi_old;
+	// phi_prev = phi_old;
+	u_phi = phi - phi_old;
+	dp = u_phi.norm() / phi.norm();
 	phi_old = phi;
 	
 	

@@ -9,6 +9,7 @@ timeStepper::timeStepper(const SolverConfig& cfg)
 	uncon_dof = config.unconstrained_dof;
 
 	GlobalForceVec.setZero(uncon_dof, 1);
+    GlobalFullForceVec.setZero(total_dof, 1);
     GlobalMotionVec.setZero(uncon_dof, 1);
 	ReForceVec.setZero(total_dof, 1);
     //GlobalJacobianMax.setZero(uncon_dof, uncon_dof);
@@ -33,10 +34,13 @@ timeStepper::~timeStepper()
 
 void timeStepper::addForce(int ind, double p)
 {
+	// Always accumulate in full-force vector (for reaction force output)
+	GlobalFullForceVec(ind) += p;
+
 	if (config.isConstrained[ind] == 0) // free dof
 	{
 		mappedInd = config.fullToUncons[ind];
-		GlobalForceVec[mappedInd] = GlobalForceVec[mappedInd] + p; // subtracting elastic force
+		GlobalForceVec[mappedInd] = GlobalForceVec[mappedInd] + p;
 	}
 }
 void timeStepper::addFirstJacobian(int ind1, int ind2)
@@ -90,6 +94,7 @@ void timeStepper::addJacobian(int ind1, int ind2, double p)
 void timeStepper::setZero()
 {
 	GlobalForceVec.setZero(uncon_dof, 1);
+    GlobalFullForceVec.setZero(total_dof, 1);
     GlobalMotionVec.setZero(uncon_dof, 1);
 
     for (MKL_INT i = 0; i < total_num; i++)

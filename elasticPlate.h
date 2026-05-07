@@ -78,10 +78,12 @@ class elasticPlate
 	VectorXd xStart;
 
 	VectorXd phi;       
-	VectorXd phi_old;   
+	VectorXd phi_old;
+	VectorXd u_phi;
 	VectorXd phi_prev;
 	VectorXd x_backup;
 	VectorXd phi_backup;  
+	double dp;
 	// VectorXd dphi;      
 
 	void setupGeometry();
