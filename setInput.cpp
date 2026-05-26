@@ -22,6 +22,8 @@ setInput::setInput()
   AddOption("Gc", "Gc", Gc);
   AddOption("ell", "ell", ell);
   AddOption("eta", "eta", eta);
+  AddOption("fadeStart", "failed element fade start", fadeStart);
+  AddOption("fadeEnd", "failed element fade end", fadeEnd);
   AddOption("outputFreq", "output frequency (steps)", outputFreq);
 }
 

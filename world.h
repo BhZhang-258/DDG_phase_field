@@ -42,6 +42,7 @@ public:
 	MatrixXd getScaledCoordinate(int i);
 
 	double getPhi(int i);
+	bool isElementFailed(int i);
 		
 private:
 
@@ -65,6 +66,8 @@ private:
 	double Gc;
 	double ell;
 	double eta;
+	double fadeStart;
+	double fadeEnd;
 
 	int outputFreq;
 
@@ -76,6 +79,9 @@ private:
 	double currentTime;
 
 	void plateBoundaryCondition();
+	void updateFailedElements();
+	int countFailedElements();
+	double getMaxElementPhi();
 
 	// Plate
 	elasticPlate *plate;

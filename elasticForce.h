@@ -9,7 +9,13 @@
 class elasticForce
 {
 public:
-	elasticForce(elasticPlate &m_plate,  double m_Gc, double m_ell, double m_eta);
+	elasticForce(
+        elasticPlate &m_plate,
+        double m_Gc,
+        double m_ell,
+        double m_eta,
+        double m_fadeStart,
+        double m_fadeEnd);
 	~elasticForce();
 	void computeFe(timeStepper &m_stepper);
     void computeFphi(timeStepper &m_stepper);
@@ -29,9 +35,11 @@ private:
     VectorXd lastEelPlus;
 
 
-    double Gc_input;
-    double ell_input;
-    double eta_input;
+	double Gc_input;
+	double ell_input;
+	double eta_input;
+    double fadeStart_input;
+    double fadeEnd_input;
 
     double Eel_plus;
     VectorXd fel_plus;
@@ -58,6 +66,7 @@ private:
         double& Eel,
         VectorXd& fel,
         MatrixXd& Hel);
+    double smoothFailedElementFactor(double phiBar);
     void phaseFieldSurfaceEnergyDerivatives(
         int idx,  
         const Vector3d& phi,              // [phi1, phi2, phi3]

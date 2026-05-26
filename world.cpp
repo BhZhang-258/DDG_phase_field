@@ -25,6 +25,8 @@ world::world(setInput &m_inputData)
 	Gc = m_inputData.GetScalarOpt("Gc");
 	ell = m_inputData.GetScalarOpt("ell");
 	eta = m_inputData.GetScalarOpt("eta");
+	fadeStart = m_inputData.GetScalarOpt("fadeStart");
+	fadeEnd = m_inputData.GetScalarOpt("fadeEnd");
 	outputFreq = m_inputData.GetIntOpt("outputFreq");
 
 	stretchingDistance = 0.0;
@@ -98,6 +100,39 @@ void world::CoutData(ofstream &outfile)
 	}
 
 	stepFile.close();
+
+	ostringstream elementName;
+	elementName << "datafiles/element_step_" << timeStep << ".txt";
+
+	ofstream elementFile(elementName.str().c_str());
+	if (!elementFile.is_open())
+	{
+		cerr << "Failed to open output file: " << elementName.str() << endl;
+		return;
+	}
+	elementFile.precision(10);
+
+	elementFile << "# timeStep " << timeStep << " currentTime " << currentTime << endl;
+	elementFile << "# ne " << plate->ne << endl;
+	elementFile << "# centroid_x centroid_y phi_element failed" << endl;
+
+	for (int i = 0; i < plate->ne; i++)
+	{
+		const int nv1 = plate->v_triangularElement[i].nv_1;
+		const int nv2 = plate->v_triangularElement[i].nv_2;
+		const int nv3 = plate->v_triangularElement[i].nv_3;
+
+		Vector2d centroid = (
+			plate->getVertex(nv1) +
+			plate->getVertex(nv2) +
+			plate->getVertex(nv3)
+		) / 3.0;
+
+		elementFile << centroid(0) << " " << centroid(1) << " " << getPhi(i) << " "
+					<< plate->v_triangularElement[i].failed << endl;
+	}
+
+	elementFile.close();
 }
 
 void world::setPlateStepper()
@@ -127,7 +162,7 @@ void world::setPlateStepper()
 	// set up force
 	// m_inertialForce = new inertialForce(*plate);
 	// m_gravityForce = new externalGravityForce(*plate, gVector);
-	m_elasticForce = new elasticForce(*plate, Gc, ell, eta);
+	m_elasticForce = new elasticForce(*plate, Gc, ell, eta, fadeStart, fadeEnd);
 	m_dampingForce = new dampingForce(*plate, viscosity, viscosityPhi);
 	
 
@@ -221,8 +256,7 @@ void world::updateTimeStep()
 	// double phiDiffNorm = plate->u_phi.norm() / plate->phi.norm();
 	if (plate->dp < 1e-4)
 	{
-		stretchingDistance += 1e-2 * deltaTime;
-		cerr<< "restart stretching\n";
+		stretchingDistance += 1e-1 * deltaTime;
 	}
 	
 	for (int i = 0; i < loadid.size(); i++)
@@ -309,7 +343,12 @@ void world::updateTimeStep()
 				alpha *= 0.5;
 			}
 			// If no sufficient decrease, still keep last trial (best effort)
-			// State is at the accepted α (or last trial)
+			if (!ls_ok)
+			{
+				plate->restoreState_u();
+				cout << "Error. Displacement line search failed. Exiting.\n";
+				break;
+			}
 			
 			iter++;
 		}
@@ -319,6 +358,12 @@ void world::updateTimeStep()
 			cout << "Error. Could not converge. Exiting.\n";
 			break;
 		}
+	}
+
+	if (solved == false)
+	{
+		timeStep = Nstep;
+		return;
 	}
 
 	// --- Output force-displacement at load points ---
@@ -390,42 +435,57 @@ void world::updateTimeStep()
 				VectorXd direction_phi = stepper_phi->GlobalMotionVec;
 
 				// --- Backtracking line search for phase-field ---
-				plate->backupState_phi();
-				double alpha_phi = 1.0;
-				for (int ls = 0; ls < max_ls; ls++)
-				{
-					plate->restoreState_phi();
+			plate->backupState_phi();
+			double alpha_phi = 1.0;
+			bool ls_ok_phi = false;
+			for (int ls = 0; ls < max_ls; ls++)
+			{
+				plate->restoreState_phi();
 					plate->updateNewtonMethod_phi(direction_phi, alpha_phi);
 
 					stepper_phi->setZero();
 					m_elasticForce->computeFphi(*stepper_phi);
 					m_dampingForce->computeFd_phi(*stepper_phi);
-					double Rnew_phi = stepper_phi->GlobalForceVec.norm();
-					if (Rnew_phi <= (1.0 - armijo_c * alpha_phi) * R0_phi)
-					{
-						break;
-					}
-					alpha_phi *= 0.5;
+				double Rnew_phi = stepper_phi->GlobalForceVec.norm();
+				if (Rnew_phi <= (1.0 - armijo_c * alpha_phi) * R0_phi)
+				{
+					ls_ok_phi = true;
+					break;
 				}
-
-				iter_phi++;
+				alpha_phi *= 0.5;
 			}
+			if (!ls_ok_phi)
+			{
+				plate->restoreState_phi();
+				cout << "Error. Phase-field line search failed. Exiting.\n";
+				break;
+			}
+
+			iter_phi++;
+		}
 			
 			if (iter_phi > maxIter)
 			{
 				cout << "Error. Phase-field could not converge. Exiting.\n";
-				break;
-			}
+			break;
 		}
 	}
 
+	if (plate->uncons_phi > 0 && solved_phi == false)
+	{
+		timeStep = Nstep;
+		return;
+	}
+	}
+
 	plate->updateTimeStep();
+	updateFailedElements();
+	maxVal = getMaxElementPhi();
 
 	if (render) 
 	{
 		cout << "time: " << currentTime << " iter_u=" << iter << " iter_phi=" << iter_phi << endl;
-		maxVal = plate->phi.maxCoeff();
-		cout << "maxVal: " << maxVal << endl;
+		cout << "maxElementPhi: " << maxVal << " failedElements=" << countFailedElements() << endl;
 	}
 
 	currentTime += deltaTime;
@@ -475,6 +535,32 @@ int world::numPair()
 	return plate->ne;
 }
 
+void world::updateFailedElements()
+{
+	for (int i = 0; i < plate->ne; i++)
+	{
+		if (getPhi(i) >= fadeEnd)
+		{
+			plate->v_triangularElement[i].failed = true;
+		}
+	}
+}
+
+int world::countFailedElements()
+{
+	int failedCount = 0;
+
+	for (int i = 0; i < plate->ne; i++)
+	{
+		if (plate->v_triangularElement[i].failed)
+		{
+			failedCount++;
+		}
+	}
+
+	return failedCount;
+}
+
 
 
 double world::getPhi(int i)
@@ -484,4 +570,21 @@ double world::getPhi(int i)
 	double phi_3 = plate->getPhi(plate->v_triangularElement[i].nv_3);
 
 	return (phi_1 + phi_2 + phi_3) / 3;
+}
+
+bool world::isElementFailed(int i)
+{
+	return plate->v_triangularElement[i].failed;
+}
+
+double world::getMaxElementPhi()
+{
+	double maxElementPhi = 0.0;
+
+	for (int i = 0; i < plate->ne; i++)
+	{
+		maxElementPhi = max(maxElementPhi, getPhi(i));
+	}
+
+	return maxElementPhi;
 }

@@ -57,6 +57,8 @@ private:
   double Gc;
   double ell;
   double eta;
+  double fadeStart;
+  double fadeEnd;
   int outputFreq;
 };
 

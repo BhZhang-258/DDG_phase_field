@@ -1,7 +1,13 @@
 #include "elasticForce.h"
 #include <iostream>
 
-elasticForce::elasticForce(elasticPlate &m_plate,  double m_Gc, double m_ell, double m_eta)
+elasticForce::elasticForce(
+    elasticPlate &m_plate,
+    double m_Gc,
+    double m_ell,
+    double m_eta,
+    double m_fadeStart,
+    double m_fadeEnd)
 {
 	plate = &m_plate;
     lastEelPlus = VectorXd::Zero(plate->ne);
@@ -10,6 +16,8 @@ elasticForce::elasticForce(elasticPlate &m_plate,  double m_Gc, double m_ell, do
     Gc_input = m_Gc;
     ell_input = m_ell;
     eta_input = m_eta;
+    fadeStart_input = m_fadeStart;
+    fadeEnd_input = m_fadeEnd;
 }
 
 elasticForce::~elasticForce()
@@ -23,6 +31,18 @@ void elasticForce::computeFe(timeStepper &m_stepper)
     for (int i = 0; i < plate->ne; i++)
     {
         VectorXi arrayIndex = plate->v_triangularElement[i].arrayIndex;
+        
+        if (plate->v_triangularElement[i].failed)
+        {
+            lastEelPlus(i) = 0.0;
+            for (int j = 0; j < 6; j++)
+            {
+                m_stepper.addJacobian(arrayIndex(j), arrayIndex(j), 1e-4 );
+            }
+            continue;
+        }
+
+        
 
         Vector3d Phi;
         Phi(0) = plate->getPhi(plate->v_triangularElement[i].nv_1);
@@ -30,9 +50,8 @@ void elasticForce::computeFe(timeStepper &m_stepper)
         Phi(2) = plate->getPhi(plate->v_triangularElement[i].nv_3);        
 
         double phiBar = (Phi(0) + Phi(1) + Phi(2)) / 3.0;
-
-        // 若相场已接近完全断裂（phiBar > 0.99），跳过力学刚度组装，
-        // 仅施加对角线正则化以保证数值稳定性
+        
+        const double failedElementFactor = smoothFailedElementFactor(phiBar);
         
 
         Eel_plus = 0.0;
@@ -70,18 +89,13 @@ void elasticForce::computeFe(timeStepper &m_stepper)
         // Hxx = g * Hel_plus + Hel_minus  (Amor split)
         hessian.block(0, 0, 6, 6) = g * Hel_plus + Hel_minus;
 
-        // if (phiBar > 0.99)
-        // {
-        //     // for (int j = 0; j < 6; j++)
-        //     // {
-        //     //     m_stepper.addJacobian(arrayIndex(j), arrayIndex(j), 1e-1);
-        //     // }
-        //     // continue;
-        // }
-        if (phiBar > 0.99)
-        {
-            grad.setZero();
-        }
+        // Smoothly remove nearly failed elements from the mechanical solve.
+        // This keeps the residual and tangent consistent and avoids a hard
+        // stiffness jump at a single phi threshold.
+        grad *= failedElementFactor;
+        hessian *= failedElementFactor;
+        
+
         for (int j = 0; j < 6; j++)
         {
             m_stepper.addForce( arrayIndex(j), grad(j) );
@@ -103,6 +117,11 @@ void elasticForce::computeFeOnly(timeStepper &m_stepper)
     
     for (int i = 0; i < plate->ne; i++)
     {
+        if (plate->v_triangularElement[i].failed)
+        {
+            lastEelPlus(i) = 0.0;
+            continue;
+        }
 
         Vector3d Phi;
         Phi(0) = plate->getPhi(plate->v_triangularElement[i].nv_1);
@@ -131,6 +150,7 @@ void elasticForce::computeFeOnly(timeStepper &m_stepper)
 
         // dE/dX = g * grad1
         grad.segment(0, 6) = g * fel_plus + fel_minus;
+        grad *= smoothFailedElementFactor(phiBar);
 
         VectorXi arrayIndex = plate->v_triangularElement[i].arrayIndex;
 
@@ -145,6 +165,11 @@ void elasticForce::updateHistoryField()
 {
     for (int i = 0; i < plate->ne; i++)
     {
+        if (plate->v_triangularElement[i].failed)
+        {
+            continue;
+        }
+
         double H_max = 500.0 * (Gc_input / ell_input);
         double current_H = lastEelPlus(i) / plate->v_triangularElement[i].area;
         current_H = std::min(current_H, H_max);
@@ -153,13 +178,28 @@ void elasticForce::updateHistoryField()
         Phi(1) = plate->getPhi(plate->v_triangularElement[i].nv_2);
         Phi(2) = plate->getPhi(plate->v_triangularElement[i].nv_3);
         double phiBar = (Phi(0) + Phi(1) + Phi(2)) / 3.0;
-        if (phiBar< 0.99)
+        if (smoothFailedElementFactor(phiBar) > 0.0)
         {
             plate->v_triangularElement[i].historyH = max(
 			plate->v_triangularElement[i].historyH,current_H);
         }
         
     }
+}
+
+double elasticForce::smoothFailedElementFactor(double phiBar)
+{
+    if (fadeEnd_input <= fadeStart_input)
+    {
+        return phiBar >= fadeEnd_input ? 0.0 : 1.0;
+    }
+
+    if (phiBar <= fadeStart_input) return 1.0;
+    if (phiBar >= fadeEnd_input) return 0.0;
+
+    const double t = (phiBar - fadeStart_input) / (fadeEnd_input - fadeStart_input);
+    const double smoothStep = t * t * (3.0 - 2.0 * t);
+    return 1.0 - smoothStep;
 }
 
 void elasticForce::computeFphi(timeStepper &m_stepper)

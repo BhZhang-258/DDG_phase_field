@@ -27,9 +27,26 @@ struct basicElement
 	Matrix<double, 2, 3> Bphi;
 	Matrix3d Kphi;
 	double historyH = 0;
+	bool failed = false;
 
 	VectorXi arrayIndex;
 	Vector3i arrayIndex_phi;
+};
+
+struct Mesh 
+{
+    int nfaces;
+    int nedges;
+
+    MatrixXi F;          // (nfaces x 3)
+    MatrixXi EV;         // (nedges x 2) unique edges (vmin, vmax)
+    MatrixXi EF;         // (nedges x 2) incident faces, -1 if none
+    MatrixXi EOpp;       // (nedges x 2) opposite vertex in each incident face, -1 if none
+    MatrixXi FE;         // (nfaces x 3) edge id of each face edge
+    MatrixXi FEorient;   // (nfaces x 3) 0 if (vj,vj+1)==EV order, else 1
+    MatrixXi Fbendvert;  // (nfaces x 6)
+    MatrixXi Fbenddof;   // (nfaces x 18)
+    VectorXi cEOpp;
 };
 
 class elasticPlate
@@ -58,6 +75,8 @@ class elasticPlate
 
 	std::vector<Vector2d> v_nodes;
 	std::vector<Vector3i> v_element;
+	Mesh mesh;
+	MatrixXi F;
 
 	std::vector<basicElement> v_triangularElement;
 
@@ -119,9 +138,20 @@ class elasticPlate
 	void setupMass();
 
 	void buildElemet();
+	void elasticPlate::buildMeshConnectivity(MatrixXi F);
 
     
 private:
+    int oppositeVertexIndex(int edge, int faceidx);
+    int oppositeVertex(int edge, int faceidx);
+    int vertexOppositeFaceEdge(int face, int vertidx);
+    Vector3d faceNormal(const Vector3d &q0, const Vector3d &q1, const Vector3d &q2);
+    int edgeVertex(int edge, int vertidx);
+    int edgeFace(int edge, int faceidx);
+    int edgeOppositeVertex(int edge, int faceidx);
+    int faceVertex(int face, int vertidx);
+    int faceEdge(int face, int vertidx);
+    int faceEdgeOrientation(int face, int vertidx);
 };
 
 #endif

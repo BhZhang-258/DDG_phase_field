@@ -339,6 +339,7 @@ void elasticPlate::buildElemet()
 		m_basicElement.nv_1 = elementCurrent(0);
 		m_basicElement.nv_2 = elementCurrent(1);
 		m_basicElement.nv_3 = elementCurrent(2);
+		m_basicElement.historyH = 0.0;
 
 		Vector2d x1 = getVertex(m_basicElement.nv_1);
 		Vector2d x2 = getVertex(m_basicElement.nv_2);
@@ -475,4 +476,236 @@ void elasticPlate::buildElemet()
 
 
 }
+void elasticPlate::buildMeshConnectivity(MatrixXi F) 
+{
+		mesh.F = F;
 
+    	std::map<std::pair<int, int>, Eigen::Vector2i > edgeFaces;
+
+        int nfaces = (int)F.rows();
+        mesh.nfaces = nfaces;
+
+        
+        for (int i = 0; i < nfaces; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                int v0 = F(i, (j + 1) % 3);
+                int v1 = F(i, (j + 2) % 3);
+                int idx = 0;
+                if (v0 > v1)
+                {
+                    std::swap(v0, v1);
+                    idx = 1;
+                }
+
+                std::pair<int, int> p(v0, v1);
+                auto it = edgeFaces.find(p);
+                if (it == edgeFaces.end())
+                {
+                    edgeFaces[p][idx] = i;
+                    edgeFaces[p][1 - idx] = -1;
+                }
+                else
+                {
+                    edgeFaces[p][idx] = i;
+                }
+            }
+        }
+
+        
+
+        int nedges = (int)edgeFaces.size();
+        mesh.nedges = nedges;
+
+        mesh.FE.resize(nfaces, 3);
+        mesh.FEorient.resize(nfaces, 3);
+        mesh.EV.resize(nedges, 2);
+        mesh.EF.resize(nedges, 2);
+        mesh.EOpp.resize(nedges, 2);
+        std::map<std::pair<int, int>, int> edgeIndices;
+
+        int idx = 0;
+        for (auto it : edgeFaces)
+        {
+            edgeIndices[it.first] = idx;
+            mesh.EV(idx, 0) = it.first.first;
+            mesh.EV(idx, 1) = it.first.second;
+
+            if (it.second[0] < it.second[1] )
+            {
+            	mesh.EF(idx, 0) = it.second[0];
+            	mesh.EF(idx, 1) = it.second[1];
+            }
+            else
+            {
+            	mesh.EF(idx, 0) = it.second[1];
+            	mesh.EF(idx, 1) = it.second[0];
+            }
+
+            if (mesh.EF(idx, 0) < 0)
+            {
+            	int temp = mesh.EF(idx, 0);
+            	mesh.EF(idx, 0) = mesh.EF(idx, 1);
+            	mesh.EF(idx, 1) = temp;
+            }
+       
+            idx++;
+        }
+
+        for (int i = 0; i < nfaces; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                int v0 = F(i, (j + 1) % 3);
+                int v1 = F(i, (j + 2) % 3);
+                if (v0 > v1) std::swap(v0, v1);
+                mesh.FE(i, j) = edgeIndices[std::pair<int, int>(v0, v1)];
+            }
+        }
+
+        for (int i = 0; i < nedges; i++)
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                mesh.EOpp(i, j) = oppositeVertex(i, j);
+            }
+        }
+
+        for (int i = 0; i < nfaces; i++)
+        {
+            for (int j = 0; j < 3; j++)
+            {
+                int edgeID = mesh.FE(i, j);
+        		Vector2i edgeVerts = mesh.EV.row(edgeID);
+        
+        		int v1 = mesh.F(i, (j+1) % 3);
+        		int v2 = mesh.F(i, (j+2) % 3);
+
+        		if ( v1 == edgeVerts(0) && v2 == edgeVerts(1) )
+        		{
+        			mesh.FEorient(i, j) = 0;
+        		}
+        		else
+        		{
+        			mesh.FEorient(i, j) = 1;
+        		}
+            }
+        }
+
+        mesh.Fbendvert = MatrixXi::Constant(nfaces, 6, -1);
+    	mesh.Fbenddof  = MatrixXi::Constant(nfaces, 18, -1);
+
+    	for (int i = 0; i < nfaces; ++i) 
+    	{
+        	std::vector<int> verts = {F(i, 0), F(i, 1), F(i, 2)};
+
+        	for (int j = 0; j < 3; ++j) 
+        	{
+            	mesh.Fbendvert(i, j) = verts[j];
+            	mesh.Fbenddof(i, j * 3 + 0) = 3 * verts[j] + 0;
+            	mesh.Fbenddof(i, j * 3 + 1) = 3 * verts[j] + 1;
+            	mesh.Fbenddof(i, j * 3 + 2) = 3 * verts[j] + 2;
+        	}
+
+        	for (int j = 0; j < 3; ++j) 
+        	{
+            	int edgeID = mesh.FE(i, j);
+            	std::vector<int> eOppVerts = {mesh.EOpp(edgeID, 0), mesh.EOpp(edgeID, 1)};
+            	// Remove any that are in face verts
+            	for (int v : verts) 
+            	{
+                	eOppVerts.erase(std::remove(eOppVerts.begin(), eOppVerts.end(), v), eOppVerts.end());
+           	 	}
+            	if (!eOppVerts.empty()) 
+            	{
+                	int opp = eOppVerts[0];
+                	mesh.Fbendvert(i, 3 + j) = opp;
+
+                	mesh.Fbenddof(i, 9 + j * 3 + 0) = 3 * opp + 0;
+               	 	mesh.Fbenddof(i, 9 + j * 3 + 1) = 3 * opp + 1;
+                	mesh.Fbenddof(i, 9 + j * 3 + 2) = 3 * opp + 2;
+            }
+        }
+    }
+
+        
+
+    mesh.cEOpp = VectorXi::Zero(mesh.nedges);
+}
+Vector3d elasticPlate::faceNormal(const Vector3d& q0, const Vector3d& q1, const Vector3d& q2)
+{
+	Vector3d n = (q1 - q0).cross(q2 - q0);
+
+	return n;
+}
+
+int elasticPlate::edgeVertex(int edge, int vertidx) 
+{ 
+	return mesh.EV(edge, vertidx); 
+}
+
+int elasticPlate::edgeFace(int edge, int faceidx)
+{ 
+	return mesh.EF(edge, faceidx); 
+}
+
+int elasticPlate::edgeOppositeVertex(int edge, int faceidx) 
+{ 
+	return mesh.EOpp(edge, faceidx); 
+}
+
+int elasticPlate::faceVertex(int face, int vertidx)
+{ 
+	return mesh.F(face, vertidx); 
+}
+
+int elasticPlate::faceEdge(int face, int vertidx)
+{ 
+	return mesh.FE(face, vertidx);
+} 
+
+int elasticPlate::faceEdgeOrientation(int face, int vertidx)
+{
+	return mesh.FEorient(face, vertidx);
+}
+
+
+int elasticPlate::oppositeVertexIndex(int edge, int faceidx)
+{
+    int face = edgeFace(edge, faceidx);
+
+    if (face == -1)
+    {
+        return -1;
+    }
+
+    for (int j = 0; j < 3; j++)
+    {
+        if (F(face, j) != edgeVertex(edge, 0) && F(face, j) != edgeVertex(edge, 1))
+        return j;
+    }
+
+    return -1;
+}
+
+int elasticPlate::oppositeVertex(int edge, int faceidx)
+{
+    int face = edgeFace(edge, faceidx);
+    int idx = oppositeVertexIndex(edge, faceidx);
+
+    if (idx == -1)
+    {
+        return -1;
+    }
+
+    return F(face, idx);
+}
+
+int elasticPlate::vertexOppositeFaceEdge(int face, int vertidx)
+{
+    int edge = faceEdge(face, vertidx);
+    int edgeorient = faceEdgeOrientation(face, vertidx);
+
+    return edgeOppositeVertex(edge, 1 - edgeorient);
+}

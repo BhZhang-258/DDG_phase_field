@@ -82,14 +82,20 @@ void display(void)
 		{
 			glBegin(GL_LINES);
 
-			double phi = myWorld.getPhi(i);
+				double phi = myWorld.getPhi(i);
 
-			float r, g, b;
+				float r, g, b;
 
-    		if (phi < 0.5)
-    		{
-        		// Blue -> Green
-        		float t = phi / 0.5f;  // normalize to [0,1]
+				if (myWorld.isElementFailed(i))
+				{
+					r = 1.0f;
+					g = 1.0f;
+					b = 1.0f;
+				}
+	    		else if (phi < 0.5)
+	    		{
+	        		// Blue -> Green
+	        		float t = phi / 0.5f;  // normalize to [0,1]
         		r = 0.0f;
         		g = t;
         		b = 1.0f - t;
@@ -181,4 +187,3 @@ int main(int argc,char *argv[])
 	
 	return 0;
 }
-
