@@ -26,7 +26,7 @@ struct basicElement
 	Matrix3d Mphi;
 	Matrix<double, 2, 3> Bphi;
 	Matrix3d Kphi;
-	double historyH;
+	double historyH = 0;
 
 	VectorXi arrayIndex;
 	Vector3i arrayIndex_phi;

@@ -22,11 +22,18 @@ void elasticForce::computeFe(timeStepper &m_stepper)
     
     for (int i = 0; i < plate->ne; i++)
     {
+        VectorXi arrayIndex = plate->v_triangularElement[i].arrayIndex;
 
         Vector3d Phi;
         Phi(0) = plate->getPhi(plate->v_triangularElement[i].nv_1);
         Phi(1) = plate->getPhi(plate->v_triangularElement[i].nv_2);
         Phi(2) = plate->getPhi(plate->v_triangularElement[i].nv_3);        
+
+        double phiBar = (Phi(0) + Phi(1) + Phi(2)) / 3.0;
+
+        // 若相场已接近完全断裂（phiBar > 0.99），跳过力学刚度组装，
+        // 仅施加对角线正则化以保证数值稳定性
+        
 
         Eel_plus = 0.0;
         fel_plus.resize(6);
@@ -43,7 +50,6 @@ void elasticForce::computeFe(timeStepper &m_stepper)
         triElementElasticAmor(i, Eel_plus, fel_plus, &Hel_plus, Eel_minus, fel_minus, &Hel_minus);
 		lastEelPlus(i) = Eel_plus;
 
-        double phiBar = (Phi(0) + Phi(1) + Phi(2)) / 3.0;
         double oneMinusPhiBar = 1.0 - phiBar;
 
         double g = oneMinusPhiBar * oneMinusPhiBar + eta_input;
@@ -64,9 +70,18 @@ void elasticForce::computeFe(timeStepper &m_stepper)
         // Hxx = g * Hel_plus + Hel_minus  (Amor split)
         hessian.block(0, 0, 6, 6) = g * Hel_plus + Hel_minus;
 
-
-        VectorXi arrayIndex = plate->v_triangularElement[i].arrayIndex;
-
+        // if (phiBar > 0.99)
+        // {
+        //     // for (int j = 0; j < 6; j++)
+        //     // {
+        //     //     m_stepper.addJacobian(arrayIndex(j), arrayIndex(j), 1e-1);
+        //     // }
+        //     // continue;
+        // }
+        if (phiBar > 0.99)
+        {
+            grad.setZero();
+        }
         for (int j = 0; j < 6; j++)
         {
             m_stepper.addForce( arrayIndex(j), grad(j) );
