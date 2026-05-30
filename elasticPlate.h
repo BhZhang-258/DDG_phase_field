@@ -3,6 +3,7 @@
 
 #include "eigenIncludes.h"
 #include "GeometryUtils.h"
+#include "HalfedgeMesh.h"
 #include <fstream>
 
 struct basicElement
@@ -76,6 +77,7 @@ class elasticPlate
 	std::vector<Vector2d> v_nodes;
 	std::vector<Vector3i> v_element;
 	Mesh mesh;
+	HalfedgeMesh halfedgeMesh;
 	MatrixXi F;
 
 	std::vector<basicElement> v_triangularElement;
@@ -138,7 +140,7 @@ class elasticPlate
 	void setupMass();
 
 	void buildElemet();
-	void elasticPlate::buildMeshConnectivity(MatrixXi F);
+	void buildMeshConnectivity(MatrixXi F);
 
     
 private:

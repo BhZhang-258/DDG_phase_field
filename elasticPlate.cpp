@@ -323,6 +323,13 @@ void elasticPlate::setupGeometry()
 	}
 	ne = v_element.size();
 	inFile2.close();
+
+	F.resize(ne, 3);
+	for (int i = 0; i < ne; i++)
+	{
+		F.row(i) = v_element[i];
+	}
+	halfedgeMesh.build(F, nv);
 }
 
 void elasticPlate::buildElemet()
