@@ -2,19 +2,14 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "2dplate",
+            "name": "backend",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}/build/simDER",
-            "args": ["option.txt"],
+            "program": "${workspaceFolder}/build_backend/simDER",
+            "args": ["shared/examples/tensile-test.simulation-input.json", "--steps", "1"],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",
-            "environment": [
-                {
-                    "name": "DISPLAY",
-                    "value": "192.168.3.12:10.0"
-                }
-            ],
+            "environment": [],
             "externalConsole": false,
             "MIMode": "gdb",
             "setupCommands": [
@@ -35,15 +30,10 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build_debug/simDER",
-            "args": ["option.txt"],
+            "args": ["shared/examples/tensile-test.simulation-input.json", "--steps", "1"],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",
-            "environment": [
-                {
-                    "name": "DISPLAY",
-                    "value": "192.168.3.12:10.0"
-                }
-            ],
+            "environment": [],
             "externalConsole": false,
             "MIMode": "gdb",
             "setupCommands": [
@@ -64,15 +54,10 @@
             "type": "cppdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build_release/simDER",
-            "args": ["option.txt"],
+            "args": ["shared/examples/tensile-test.simulation-input.json", "--steps", "1"],
             "stopAtEntry": false,
             "cwd": "${workspaceFolder}",
-            "environment": [
-                {
-                    "name": "DISPLAY",
-                    "value": "192.168.3.12:10.0"
-                }
-            ],
+            "environment": [],
             "externalConsole": false,
             "MIMode": "gdb",
             "setupCommands": [

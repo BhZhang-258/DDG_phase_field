@@ -53,7 +53,9 @@ struct Mesh
 class elasticPlate
 {
 	public:
-	elasticPlate(double m_YoungM, double m_density, double m_Possion, double m_dt);
+	elasticPlate(double m_YoungM, double m_density, double m_Possion, double m_dt,
+		const std::vector<Vector2d> &nodes, const std::vector<Vector3i> &elements,
+		const std::vector<double> &initialPhi);
 	~elasticPlate();
 
 	double YoungM;
@@ -107,7 +109,7 @@ class elasticPlate
 	double dp;
 	// VectorXd dphi;      
 
-	void setupGeometry();
+	void setupGeometry(const std::vector<Vector2d> &nodes, const std::vector<Vector3i> &elements);
 
 	void setVertexBoundaryCondition(Vector2d position, int k);
 	void setConstraint(double position, int k);

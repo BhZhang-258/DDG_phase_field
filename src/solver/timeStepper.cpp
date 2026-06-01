@@ -23,6 +23,7 @@ timeStepper::timeStepper(const SolverConfig& cfg)
 
 timeStepper::~timeStepper()
 {
+    if (!pardisoInitialized) return;
 /* -------------------------------------------------------------------- */
 /* .. Termination and release of memory. */
 /* -------------------------------------------------------------------- */
@@ -61,7 +62,6 @@ void timeStepper::finalizePattern()
 	int n = rowPattern.size();
 
 	if (n == 0)	{
-		std::cout << "stiffness matrix sm1 size = " << n << " x " << n << std::endl;
 		std::cerr << "Error: No free degrees of freedom. The system is fully constrained." << std::endl;
 		return;
 	}
@@ -111,6 +111,7 @@ void timeStepper::integrator()
 
 void timeStepper::first_time_PARDISO_setup()
 {
+	if (n == 0) return;
 	/*
 	for (int i = 0; i < sm1.nonZeros(); i++)
 	{
@@ -285,6 +286,7 @@ void timeStepper::first_time_PARDISO_setup()
     x = new double[n];
 
     nrhs = 1;     /* Number of right hand sides. */
+    pardisoInitialized = true;
    
 	/* Setup Pardiso control parameters. */
     for (MKL_INT i = 0; i < 64; i++ )
@@ -335,16 +337,16 @@ void timeStepper::first_time_PARDISO_setup()
              &n, a, ia1, ja1, &idum, &nrhs, iparm, &msglvl, &ddum, &ddum, &error);
     if ( error != 0 )
     {
-        printf ("\nERROR during symbolic factorization: " IFORMAT, error);
+        fprintf (stderr, "\nERROR during symbolic factorization: " IFORMAT, error);
         exit (1);
     }
-    printf ("\nReordering completed ... ");
-    printf ("\nNumber of nonzeros in factors = " IFORMAT, iparm[17]);
-    printf ("\nNumber of factorization MFLOPS = " IFORMAT, iparm[18]);
+    fprintf (stderr, "\nReordering completed ... ");
+    fprintf (stderr, "\nNumber of nonzeros in factors = " IFORMAT, iparm[17]);
+    fprintf (stderr, "\nNumber of factorization MFLOPS = " IFORMAT, iparm[18]);
 
-    cout << endl;
+    cerr << endl;
 
-    cout << "total num: " << total_num << "; n: " << n << endl;
+    cerr << "total num: " << total_num << "; n: " << n << endl;
 }
 
 void timeStepper::pardisoSolver()
@@ -368,7 +370,7 @@ void timeStepper::pardisoSolver()
     
     if ( error != 0 )
     {
-        printf ("\nERROR during numerical factorization: " IFORMAT, error);
+        fprintf (stderr, "\nERROR during numerical factorization: " IFORMAT, error);
         exit (2);
     }
     //printf ("\nFactorization completed ... ");

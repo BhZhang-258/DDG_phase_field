@@ -17,7 +17,6 @@
 #include <Eigen/Dense>
 #include <Eigen/Geometry>
 #include <Eigen/Sparse>
-#include <GL/glut.h>
 
 // Define the format to printf MKL_INT values
 #if !defined(MKL_ILP64)
@@ -94,7 +93,8 @@ private:
 
     MKL_INT idum;
 
-    int total_num;
+    int total_num = 0;
+    bool pardisoInitialized = false;
 
     void pardisoSolver();
 

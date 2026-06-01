@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "simulation_id": "cli-session",
+  "sequence": 0,
+  "event_type": "simulation.initialized",
+  "state": {
+    "schema_version": "1.0",
+    "case_id": "minimal-tensile-test",
+    "step": 0,
+    "time": 0.0,
+    "status": "ready",
+    "nodes": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+    "triangles": [[0, 1, 2], [0, 2, 3]],
+    "phi": [0.0, 0.0, 0.0, 0.0],
+    "failed_elements": [false, false],
+    "reaction_force": {
+      "bottom-fixed": [0.0, 0.0],
+      "top-driven": [0.0, 0.0]
+    },
+    "metrics": {
+      "max_element_phi": 0.0,
+      "failed_element_count": 0,
+      "displacement_iterations": 0,
+      "phase_field_iterations": 0
+    }
+  }
+}

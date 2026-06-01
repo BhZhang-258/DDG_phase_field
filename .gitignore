@@ -2,6 +2,17 @@
 build/
 build_debug/
 build_release/
+build_backend/
 datafiles/
+outputs/
 postprocess/
 venv/
+inputdata/
+scripts/
+__pycache__/
+legacy/
+scripts/
+.agents/
+.codex/
+.vscode/
+tools/

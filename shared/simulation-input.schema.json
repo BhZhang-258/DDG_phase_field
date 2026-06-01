@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ddg-phase-field.local/schemas/simulation-input.schema.json",
+  "title": "DDG phase-field simulation preprocessing input",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case_id",
+    "units",
+    "mesh",
+    "material",
+    "solver",
+    "initial_conditions",
+    "boundary_conditions",
+    "loading",
+    "output"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "units": {
+      "const": "SI"
+    },
+    "mesh": {
+      "$ref": "#/$defs/mesh"
+    },
+    "material": {
+      "$ref": "#/$defs/material"
+    },
+    "solver": {
+      "$ref": "#/$defs/solver"
+    },
+    "initial_conditions": {
+      "$ref": "#/$defs/initialConditions"
+    },
+    "boundary_conditions": {
+      "$ref": "#/$defs/boundaryConditions"
+    },
+    "loading": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/loadingStage"
+      }
+    },
+    "output": {
+      "$ref": "#/$defs/output"
+    }
+  },
+  "$defs": {
+    "nodeId": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "nodeIds": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nodeId"
+      }
+    },
+    "mesh": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nodes", "triangles"],
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "minItems": 3,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {"type": "number"},
+              {"type": "number"}
+            ],
+            "items": false
+          }
+        },
+        "triangles": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {"$ref": "#/$defs/nodeId"},
+              {"$ref": "#/$defs/nodeId"},
+              {"$ref": "#/$defs/nodeId"}
+            ],
+            "items": false
+          }
+        }
+      }
+    },
+    "material": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "young_modulus",
+        "poisson_ratio",
+        "density",
+        "thickness",
+        "fracture_toughness",
+        "length_scale",
+        "residual_stiffness",
+        "failure_fade_start",
+        "failure_fade_end"
+      ],
+      "properties": {
+        "young_modulus": {"type": "number", "exclusiveMinimum": 0},
+        "poisson_ratio": {"type": "number", "minimum": -1, "exclusiveMaximum": 0.5},
+        "density": {"type": "number", "minimum": 0},
+        "thickness": {"type": "number", "exclusiveMinimum": 0},
+        "fracture_toughness": {"type": "number", "exclusiveMinimum": 0},
+        "length_scale": {"type": "number", "exclusiveMinimum": 0},
+        "residual_stiffness": {"type": "number", "minimum": 0},
+        "failure_fade_start": {"type": "number", "minimum": 0, "maximum": 1},
+        "failure_fade_end": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "solver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analysis_type",
+        "delta_time",
+        "total_time",
+        "max_iterations",
+        "relative_tolerance",
+        "force_tolerance",
+        "displacement_viscosity",
+        "phase_field_viscosity",
+        "gravity"
+      ],
+      "properties": {
+        "analysis_type": {"const": "quasi_static"},
+        "delta_time": {"type": "number", "exclusiveMinimum": 0},
+        "total_time": {"type": "number", "exclusiveMinimum": 0},
+        "max_iterations": {"type": "integer", "minimum": 1},
+        "relative_tolerance": {"type": "number", "exclusiveMinimum": 0},
+        "force_tolerance": {"type": "number", "exclusiveMinimum": 0},
+        "displacement_viscosity": {"type": "number", "minimum": 0},
+        "phase_field_viscosity": {"type": "number", "minimum": 0},
+        "gravity": {
+          "type": "array",
+          "prefixItems": [
+            {"type": "number"},
+            {"type": "number"},
+            {"type": "number"}
+          ],
+          "items": false
+        }
+      }
+    },
+    "initialConditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["phi"],
+      "properties": {
+        "phi": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["default", "overrides"],
+          "properties": {
+            "default": {"type": "number", "minimum": 0, "maximum": 1},
+            "overrides": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["node_ids", "value"],
+                "properties": {
+                  "node_ids": {"$ref": "#/$defs/nodeIds"},
+                  "value": {"type": "number", "minimum": 0, "maximum": 1}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "boundaryConditions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["displacement", "phase_field"],
+      "properties": {
+        "displacement": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/displacementBoundaryCondition"}
+        },
+        "phase_field": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/phaseFieldBoundaryCondition"}
+        }
+      }
+    },
+    "displacementBoundaryCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "node_ids", "components", "value"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "node_ids": {"$ref": "#/$defs/nodeIds"},
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "items": {"enum": ["x", "y"]}
+        },
+        "value": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {"type": "number"}
+        }
+      }
+    },
+    "phaseFieldBoundaryCondition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "node_ids", "value"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "node_ids": {"$ref": "#/$defs/nodeIds"},
+        "value": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "loadingStage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "boundary_condition_id",
+        "component",
+        "rate",
+        "start_time",
+        "end_time"
+      ],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "type": {"const": "displacement_rate"},
+        "boundary_condition_id": {"type": "string", "minLength": 1},
+        "component": {"enum": ["x", "y"]},
+        "rate": {"type": "number"},
+        "start_time": {"type": "number", "minimum": 0},
+        "end_time": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot_frequency"],
+      "properties": {
+        "snapshot_frequency": {"type": "integer", "minimum": 1}
+      }
+    }
+  }
+}

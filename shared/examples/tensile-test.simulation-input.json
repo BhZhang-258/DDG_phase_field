@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "case_id": "minimal-tensile-test",
+  "units": "SI",
+  "mesh": {
+    "nodes": [
+      [0.0, 0.0],
+      [1.0, 0.0],
+      [1.0, 1.0],
+      [0.0, 1.0]
+    ],
+    "triangles": [
+      [0, 1, 2],
+      [0, 2, 3]
+    ]
+  },
+  "material": {
+    "young_modulus": 210000000.0,
+    "poisson_ratio": 0.3,
+    "density": 0.0,
+    "thickness": 1.0,
+    "fracture_toughness": 2700.0,
+    "length_scale": 0.015,
+    "residual_stiffness": 0.00001,
+    "failure_fade_start": 0.99,
+    "failure_fade_end": 0.995
+  },
+  "solver": {
+    "analysis_type": "quasi_static",
+    "delta_time": 0.001,
+    "total_time": 1.0,
+    "max_iterations": 50,
+    "relative_tolerance": 0.001,
+    "force_tolerance": 0.001,
+    "displacement_viscosity": 0.1,
+    "phase_field_viscosity": 0.01,
+    "gravity": [0.0, 0.0, 0.0]
+  },
+  "initial_conditions": {
+    "phi": {
+      "default": 0.0,
+      "overrides": []
+    }
+  },
+  "boundary_conditions": {
+    "displacement": [
+      {
+        "id": "bottom-fixed",
+        "node_ids": [0, 1],
+        "components": ["x", "y"],
+        "value": [0.0, 0.0]
+      },
+      {
+        "id": "top-driven",
+        "node_ids": [2, 3],
+        "components": ["x", "y"],
+        "value": [0.0, 0.0]
+      }
+    ],
+    "phase_field": [
+      {
+        "id": "bottom-intact",
+        "node_ids": [0, 1],
+        "value": 0.0
+      },
+      {
+        "id": "top-intact",
+        "node_ids": [2, 3],
+        "value": 0.0
+      }
+    ]
+  },
+  "loading": [
+    {
+      "id": "pull-top",
+      "type": "displacement_rate",
+      "boundary_condition_id": "top-driven",
+      "component": "y",
+      "rate": 0.1,
+      "start_time": 0.0,
+      "end_time": 1.0
+    }
+  ],
+  "output": {
+    "snapshot_frequency": 100
+  }
+}

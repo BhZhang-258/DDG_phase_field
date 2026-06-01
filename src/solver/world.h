@@ -3,8 +3,8 @@
 
 #include "eigenIncludes.h"
 
-// include input file and option
-#include "setInput.h"
+#include "SimulationConfig.h"
+#include "SimulationState.h"
 
 // include elastic Plate class
 #include "elasticPlate.h"
@@ -17,26 +17,22 @@
 #include "externalGravityForce.h"
 #include "elasticForce.h"
 #include "dampingForce.h"
+#include <memory>
 
 class world
 {
 public:
-	world();
-	world(setInput &m_inputData);
+	explicit world(const SimulationConfig &config);
 	~world();
 	
-	bool isRender();
-	
-	// file output
-	void OpenFile(ofstream &outfile);
-	void CloseFile(ofstream &outfile);
-	void CoutData(ofstream &outfile);
-
 	void setPlateStepper();
 
 	void updateTimeStep();
+	SimulationState currentState() const;
+	int currentStep() const;
+	bool completed() const;
 
-	int simulationRunning();
+	int simulationRunning() const;
 
 	int numPair();
 	MatrixXd getScaledCoordinate(int i);
@@ -47,8 +43,7 @@ public:
 private:
 
 	// physical parameters
-	bool render;
-	bool saveData;
+	SimulationConfig config;
 	double deltaTime;
 	double totalTime;
 	double YoungM;
@@ -57,7 +52,6 @@ private:
 	double Possion;
 	double stol;
 	double forceTol;
-	double scaleRendering;
 	int maxIter;
 	Vector3d gVector;
 	double viscosity;
@@ -69,8 +63,6 @@ private:
 	double fadeStart;
 	double fadeEnd;
 
-	int outputFreq;
-
 	int Nstep;
 	int timeStep;
 
@@ -78,30 +70,30 @@ private:
 
 	double currentTime;
 
-	void plateBoundaryCondition();
 	void updateFailedElements();
-	int countFailedElements();
+	int countFailedElements() const;
 	double getMaxElementPhi();
 
 	// Plate
-	elasticPlate *plate;
+	std::unique_ptr<elasticPlate> plate;
 
 	// stepper
-	timeStepper *stepper_e;
-	timeStepper *stepper_phi;
+	std::unique_ptr<timeStepper> stepper_e;
+	std::unique_ptr<timeStepper> stepper_phi;
 
 	// force
-	inertialForce *m_inertialForce;
-	externalGravityForce *m_gravityForce;
-	elasticForce *m_elasticForce;
-	dampingForce *m_dampingForce;
+	std::unique_ptr<inertialForce> m_inertialForce;
+	std::unique_ptr<externalGravityForce> m_gravityForce;
+	std::unique_ptr<elasticForce> m_elasticForce;
+	std::unique_ptr<dampingForce> m_dampingForce;
 
-	void computeRactionForce();
-	std::vector<int> loadid;
-	VectorXd reForce;
+	void applyBoundaryConditions();
+	void applyLoading(double time);
+	std::vector<double> reactionForce;
 	double maxVal = 0.0;
-
-	double stretchingDistance;
+	int displacementIterations = 0;
+	int phaseFieldIterations = 0;
+	bool converged = true;
 };
 
 #endif

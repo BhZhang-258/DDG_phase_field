@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0",
+  "simulation_id": "cli-session",
+  "sequence": 1000,
+  "event_type": "simulation.completed",
+  "state": {
+    "step": 1000,
+    "time": 1.0,
+    "status": "completed",
+    "nodes": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.1], [0.0, 1.1]],
+    "phi": [0.0, 0.9, 1.0, 0.0],
+    "failed_elements": [true, false],
+    "reaction_force": {
+      "bottom-fixed": [0.0, -42.0],
+      "top-driven": [0.0, 42.0]
+    },
+    "metrics": {
+      "max_element_phi": 0.6333333333,
+      "failed_element_count": 1,
+      "displacement_iterations": 4,
+      "phase_field_iterations": 3
+    }
+  }
+}

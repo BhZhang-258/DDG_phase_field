@@ -1,13 +1,15 @@
 #include "elasticPlate.h"
 
-elasticPlate::elasticPlate(double m_YoungM, double m_density, double m_Possion, double m_dt)
+elasticPlate::elasticPlate(double m_YoungM, double m_density, double m_Possion, double m_dt,
+	const std::vector<Vector2d> &nodes, const std::vector<Vector3i> &elements,
+	const std::vector<double> &initialPhi)
 {
 	YoungM = m_YoungM;
 	density = m_density;
 	Possion = m_Possion;
 	dt = m_dt;
 
-	setupGeometry();
+	setupGeometry(nodes, elements);
 
 	ndof_u = 2 * nv;
 	ndof_phi = nv;
@@ -19,6 +21,12 @@ elasticPlate::elasticPlate(double m_YoungM, double m_density, double m_Possion, 
 	phi = VectorXd::Zero(ndof_phi);
 	phi_old = VectorXd::Zero(ndof_phi);
 	phi_prev = VectorXd::Zero(ndof_phi);
+	for (int i = 0; i < nv; i++)
+	{
+		phi(i) = initialPhi[i];
+		phi_old(i) = initialPhi[i];
+		phi_prev(i) = initialPhi[i];
+	}
 
 	for (int i = 0; i < nv; i++)
 	{
@@ -287,42 +295,12 @@ void elasticPlate::restoreState_u() { x = x_backup; }
 void elasticPlate::backupState_phi()  { phi_backup = phi; }
 void elasticPlate::restoreState_phi() { phi = phi_backup; }
 
-void elasticPlate::setupGeometry()
+void elasticPlate::setupGeometry(const std::vector<Vector2d> &nodes, const std::vector<Vector3i> &elements)
 {
-	ifstream inFile1;
-	inFile1.open("inputdata/nodesInput.txt");
-	v_nodes.clear();
-	double a, b;
-	while(inFile1 >> a >> b)
-	{
-		Vector2d xCurrent;
-
-		xCurrent(0) = a;
-		xCurrent(1) = b;
-		v_nodes.push_back(xCurrent);
-	}
+	v_nodes = nodes;
 	nv = v_nodes.size();
-	inFile1.close();
-
-	ifstream inFile2;
-	inFile2.open("inputdata/elementInput.txt");
-	v_element.clear();
-	int aa, bb, cc;
-	while(inFile2 >> aa >> bb >> cc)
-	{
-		aa = aa;
-		bb = bb;
-		cc = cc;
-
-		Vector3i elementCurrent;
-		elementCurrent(0) = aa - 1;
-		elementCurrent(1) = bb - 1;
-		elementCurrent(2) = cc - 1;
-
-		v_element.push_back(elementCurrent);
-	}
+	v_element = elements;
 	ne = v_element.size();
-	inFile2.close();
 
 	F.resize(ne, 3);
 	for (int i = 0; i < ne; i++)
